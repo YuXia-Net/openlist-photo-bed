@@ -226,6 +226,7 @@ final class OPB_Settings {
 			),
 			'url_mode'         => 'direct',
 			'include_sign'     => 0,
+			'copy_format'      => 'url',
 			'cdn_domain'       => '',
 			'strip_prefix'     => '',
 			'path_rule'        => 'post_category',
@@ -504,6 +505,7 @@ final class OPB_Settings {
 
 		$out['url_mode'] = in_array( $input['url_mode'] ?? '', array( 'direct', 'raw_url', 'cdn' ), true ) ? $input['url_mode'] : $d['url_mode'];
 		$out['include_sign'] = array_key_exists( 'include_sign', $input ) ? ( empty( $input['include_sign'] ) ? 0 : 1 ) : (int) ( $prev['include_sign'] ?? 0 );
+		$out['copy_format'] = in_array( $input['copy_format'] ?? '', array( 'url', 'markdown', 'html' ), true ) ? $input['copy_format'] : ( (string) ( $prev['copy_format'] ?? $d['copy_format'] ) );
 		$raw_cdn = untrailingslashit( esc_url_raw( trim( (string) ( $input['cdn_domain'] ?? '' ) ), array( 'http', 'https' ) ) );
 		if ( '' !== $raw_cdn && class_exists( 'OPB_API' ) ) {
 			$checked_cdn = OPB_API::validate_endpoint_url( $raw_cdn );
@@ -920,7 +922,7 @@ final class OPB_Settings {
 					<div class="opb-pv-upload-list" id="<?php echo esc_attr( $prefix ); ?>-pv-upload"></div>
 				</div>
 				<div class="opb-pv-row opb-pv-row--examples">
-					<span class="opb-pv-label">链接示例：</span>
+					<span class="opb-pv-label">图片将会这样子分类上传：</span>
 					<div class="opb-pv-examples" id="<?php echo esc_attr( $prefix ); ?>-pv-examples"></div>
 				</div>
 			</div>
@@ -934,7 +936,8 @@ final class OPB_Settings {
 				<div class="opb-wiz-steps" role="tablist">
 					<div class="opb-wiz-step is-active" data-wiz-ind="1"><span>1</span><strong>连接OpenList</strong></div>
 					<div class="opb-wiz-step" data-wiz-ind="2"><span>2</span><strong>选择存储目录</strong></div>
-					<div class="opb-wiz-step" data-wiz-ind="3"><span>3</span><strong>配置规则并启用</strong></div>
+					<div class="opb-wiz-step" data-wiz-ind="3"><span>3</span><strong>分类与外链规则</strong></div>
+					<div class="opb-wiz-step" data-wiz-ind="4"><span>4</span><strong>压缩与自动水印</strong></div>
 				</div>
 
 				<div class="opb-wiz-pane" data-wiz-pane="1">
@@ -983,17 +986,13 @@ final class OPB_Settings {
 				</div>
 
 				<div class="opb-wiz-pane" data-wiz-pane="3" hidden>
-					<h3>第3步：目录规则、压缩与上限</h3>
-					<p class="opb-wiz-desc">按需调整存储规则、浏览器本地压缩和单文件大小上限，完成后即可直接使用，后续随时可改。</p>
+					<h3>第3步：分类目录与外链规则</h3>
+					<p class="opb-wiz-desc">设置文章、说说等内容的分类存放方式、文件命名和外链签名偏好，下方可实时预览上传结构。</p>
 					<?php self::render_presets( 'wiz' ); ?>
 					<div class="opb-grid">
-						<label class="opb-field opb-check-field">
+						<label class="opb-field opb-check-field opb-field--wide">
 							<input type="checkbox" id="opb-wiz-split" <?php checked( $o['split_post_type'], 1 ); ?>>
-							<span>文章、说说、页面分开存放</span>
-						</label>
-						<label class="opb-field opb-check-field">
-							<input type="checkbox" id="opb-wiz-compress" <?php checked( $o['compress_enabled'], 1 ); ?>>
-							<span>上传前在浏览器自动压缩</span>
+							<span>文章、说说、页面分开存放（自动适配自定义文章类型）</span>
 						</label>
 						<label class="opb-field">
 							<span>子目录规则</span>
@@ -1017,6 +1016,37 @@ final class OPB_Settings {
 							</select>
 						</label>
 						<label class="opb-field">
+							<span>外链格式</span>
+							<select id="opb-wiz-urlmode">
+								<option value="direct" <?php selected( $o['url_mode'], 'direct' ); ?>>OpenList直链（/d/）</option>
+								<option value="raw_url" <?php selected( $o['url_mode'], 'raw_url' ); ?>>源站直链（raw_url）</option>
+								<option value="cdn" <?php selected( $o['url_mode'], 'cdn' ); ?>>自定义域名/CDN</option>
+							</select>
+						</label>
+						<label class="opb-field">
+							<span>复制直链偏好（签名参数）</span>
+							<select id="opb-wiz-sign">
+								<option value="0" <?php selected( (int) $o['include_sign'], 0 ); ?>>不带?sign=签名（推荐，永久直链）</option>
+								<option value="1" <?php selected( (int) $o['include_sign'], 1 ); ?>>保留?sign=签名（私有挂载使用）</option>
+							</select>
+						</label>
+						<?php self::render_preview_card( 'opb-wiz' ); ?>
+					</div>
+					<div class="opb-wiz-foot">
+						<button type="button" class="button" data-wiz-go="2">上一步</button>
+						<button type="button" class="button button-primary button-hero" data-wiz-go="4">下一步：压缩与水印</button>
+					</div>
+				</div>
+
+				<div class="opb-wiz-pane" data-wiz-pane="4" hidden>
+					<h3>第4步：本地压缩、体积上限与自动水印</h3>
+					<p class="opb-wiz-desc">图片压缩、格式转换和水印合成均在浏览器本地完成，不占用服务器PHP性能。保存后随时可在后台细调。</p>
+					<div class="opb-grid">
+						<label class="opb-field opb-check-field opb-field--wide">
+							<input type="checkbox" id="opb-wiz-compress" <?php checked( $o['compress_enabled'], 1 ); ?>>
+							<span>上传前在浏览器自动压缩与转码（GIF和SVG自动跳过）</span>
+						</label>
+						<label class="opb-field">
 							<span>输出格式</span>
 							<select id="opb-wiz-fmt">
 								<option value="webp" <?php selected( $o['output_format'], 'webp' ); ?>>WebP（推荐）</option>
@@ -1038,18 +1068,49 @@ final class OPB_Settings {
 							<span>单文件大小上限（MB）</span>
 							<input type="number" id="opb-wiz-maxsize" min="1" max="100" value="<?php echo esc_attr( (string) $o['max_size_mb'] ); ?>">
 						</label>
-						<label class="opb-field opb-field--wide">
-							<span>外链格式</span>
-							<select id="opb-wiz-urlmode">
-								<option value="direct" <?php selected( $o['url_mode'], 'direct' ); ?>>OpenList直链（/d/，不带签名）</option>
-								<option value="raw_url" <?php selected( $o['url_mode'], 'raw_url' ); ?>>源站直链（raw_url）</option>
-								<option value="cdn" <?php selected( $o['url_mode'], 'cdn' ); ?>>自定义域名/CDN</option>
-							</select>
-						</label>
-						<?php self::render_preview_card( 'opb-wiz' ); ?>
 					</div>
+
+					<div class="opb-wiz-wm-box">
+						<label class="opb-field opb-check-field opb-wm-master" style="margin-bottom:0">
+							<input type="checkbox" id="opb-wiz-wm-enabled" <?php checked( $o['wm_enabled'], 1 ); ?>>
+							<span><strong>上传图片时自动添加水印</strong>（可选，后续可在「自动水印」工作台实时预览并细调）</span>
+						</label>
+						<div class="opb-grid" id="opb-wiz-wm-opts" style="margin-top:12px" <?php echo empty( $o['wm_enabled'] ) ? 'hidden' : ''; ?>>
+							<label class="opb-field">
+								<span>水印类型</span>
+								<select id="opb-wiz-wm-type">
+									<option value="text" <?php selected( $o['wm_type'], 'text' ); ?>>文字水印（平放）</option>
+									<option value="tile_text" <?php selected( $o['wm_type'], 'tile_text' ); ?>>文字平铺（斜向铺满）</option>
+									<option value="frame" <?php selected( $o['wm_type'], 'frame' ); ?>>底部相框（信息条）</option>
+									<option value="image" <?php selected( $o['wm_type'], 'image' ); ?>>图片Logo水印（可在水印页选图）</option>
+									<option value="combo" <?php selected( $o['wm_type'], 'combo' ); ?>>图文水印</option>
+									<option value="tile_image" <?php selected( $o['wm_type'], 'tile_image' ); ?>>图片平铺</option>
+								</select>
+							</label>
+							<label class="opb-field">
+								<span>水印位置</span>
+								<select id="opb-wiz-wm-pos">
+									<option value="br" <?php selected( $o['wm_position'], 'br' ); ?>>右下角（推荐）</option>
+									<option value="bl" <?php selected( $o['wm_position'], 'bl' ); ?>>左下角</option>
+									<option value="tr" <?php selected( $o['wm_position'], 'tr' ); ?>>右上角</option>
+									<option value="tl" <?php selected( $o['wm_position'], 'tl' ); ?>>左上角</option>
+									<option value="mc" <?php selected( $o['wm_position'], 'mc' ); ?>>正中央</option>
+								</select>
+							</label>
+							<label class="opb-field">
+								<span>水印文字</span>
+								<input type="text" id="opb-wiz-wm-text" value="<?php echo esc_attr( $o['wm_text'] ); ?>" placeholder="© {site}">
+								<small>支持 <code>{site}</code> <code>{date}</code> <code>{year}</code> <code>{author}</code></small>
+							</label>
+							<label class="opb-field">
+								<span class="opb-range-label">不透明度 <strong id="opb-wiz-wm-opval"><?php echo esc_html( (string) $o['wm_opacity'] ); ?>%</strong></span>
+								<input type="range" id="opb-wiz-wm-op" min="5" max="100" step="1" value="<?php echo esc_attr( (string) $o['wm_opacity'] ); ?>">
+							</label>
+						</div>
+					</div>
+
 					<div class="opb-wiz-foot">
-						<button type="button" class="button" data-wiz-go="2">上一步</button>
+						<button type="button" class="button" data-wiz-go="3">上一步</button>
 						<button type="button" class="button button-primary button-hero" id="opb-wiz-finish">完成配置</button>
 					</div>
 				</div>
@@ -1149,6 +1210,23 @@ final class OPB_Settings {
 								<option value="cdn" <?php selected( $o['url_mode'], 'cdn' ); ?>>自定义域名/CDN</option>
 							</select>
 						</label>
+						<label class="opb-field">
+							<span>复制直链偏好（签名参数）</span>
+							<select id="opb-include-sign" name="<?php echo esc_attr( $k ); ?>[include_sign]">
+								<option value="0" <?php selected( (int) $o['include_sign'], 0 ); ?>>不带?sign=签名（推荐，永久直链）</option>
+								<option value="1" <?php selected( (int) $o['include_sign'], 1 ); ?>>保留?sign=签名（私有挂载/开启签名校验时用）</option>
+							</select>
+							<small>控制图库复制直链、编辑器插图和外链生成时是否附带OpenList签名参数。</small>
+						</label>
+						<label class="opb-field">
+							<span>图库快捷复制默认格式</span>
+							<select id="opb-copy-format" name="<?php echo esc_attr( $k ); ?>[copy_format]">
+								<option value="url" <?php selected( $o['copy_format'] ?? 'url', 'url' ); ?>>直链（https://...）</option>
+								<option value="markdown" <?php selected( $o['copy_format'] ?? 'url', 'markdown' ); ?>>Markdown（![名称](链接)）</option>
+								<option value="html" <?php selected( $o['copy_format'] ?? 'url', 'html' ); ?>>HTML（&lt;img src="..."&gt;）</option>
+							</select>
+							<small>点击图库卡片上的快捷复制按钮时优先复制此格式。</small>
+						</label>
 						<label class="opb-field opb-check-field">
 							<input type="hidden" name="<?php echo esc_attr( $k ); ?>[split_post_type]" value="0">
 							<input type="checkbox" id="opb-split-type" name="<?php echo esc_attr( $k ); ?>[split_post_type]" value="1" <?php checked( $o['split_post_type'], 1 ); ?>>
@@ -1170,7 +1248,7 @@ final class OPB_Settings {
 					</div>
 
 					<details class="opb-fold">
-						<summary>更多目录与链接选项（按类型目录名、签名开关）</summary>
+						<summary>各内容类型目录名与自动建目录</summary>
 						<div class="opb-grid" style="margin-top:12px">
 							<div class="opb-field opb-field--wide opb-cpt-panel" data-opb-split="1">
 								<div class="opb-cpt-head">
@@ -1198,11 +1276,6 @@ final class OPB_Settings {
 									<button type="button" class="button" id="opb-new-cpt-cancel">取消</button>
 								</div>
 							</div>
-							<label class="opb-field opb-check-field" data-opb-url="direct">
-								<input type="hidden" name="<?php echo esc_attr( $k ); ?>[include_sign]" value="0">
-								<input type="checkbox" id="opb-include-sign" name="<?php echo esc_attr( $k ); ?>[include_sign]" value="1" <?php checked( $o['include_sign'], 1 ); ?>>
-								<span>直链附带签名参数（?sign=…，私有挂载才需要）</span>
-							</label>
 							<label class="opb-field opb-check-field">
 								<input type="hidden" name="<?php echo esc_attr( $k ); ?>[auto_mkdir]" value="0">
 								<input type="checkbox" name="<?php echo esc_attr( $k ); ?>[auto_mkdir]" value="1" <?php checked( $o['auto_mkdir'], 1 ); ?>>

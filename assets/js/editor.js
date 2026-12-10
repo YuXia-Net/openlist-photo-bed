@@ -101,7 +101,7 @@
   async function copyToClipboard(text, btn = null) {
     if (!text) return;
     if (window.OPBToast) {
-      await window.OPBToast.copy(text, "已复制纯净直链", btn);
+      await window.OPBToast.copy(text, "已复制直链", btn);
       return;
     }
     try {
@@ -168,19 +168,31 @@
           <div data-opb-pane="upload">
             <div class="opb-dest-banner" id="opb-dest-banner"></div>
             <div class="opb-controls">
-              <label><input type="checkbox" id="opb-m-compress"> 本地压缩</label>
-              <label><input type="checkbox" id="opb-m-watermark"> 自动水印</label>
-              <label>格式
-                <select id="opb-m-format">
-                  <option value="webp">WebP</option>
-                  <option value="avif">AVIF</option>
-                  <option value="jpeg">JPEG</option>
-                  <option value="png">PNG</option>
-                  <option value="original">原格式</option>
-                </select>
-              </label>
-              <label>质量 <input type="range" id="opb-m-quality" min="10" max="100" step="1"><span id="opb-m-qval"></span></label>
-              <label>最大宽度 <input type="number" id="opb-m-maxw" min="0" max="8192" style="width:74px"> px</label>
+              <div class="opb-ctrl-toggles">
+                <label class="opb-ctrl-check"><input type="checkbox" id="opb-m-compress"><span>本地压缩</span></label>
+                <label class="opb-ctrl-check"><input type="checkbox" id="opb-m-watermark"><span>自动水印</span></label>
+              </div>
+              <div class="opb-ctrl-fields">
+                <label class="opb-ctrl-item opb-ctrl-item--fmt">
+                  <span>格式</span>
+                  <select id="opb-m-format">
+                    <option value="webp">WebP</option>
+                    <option value="avif">AVIF</option>
+                    <option value="jpeg">JPEG</option>
+                    <option value="png">PNG</option>
+                    <option value="original">原格式</option>
+                  </select>
+                </label>
+                <label class="opb-ctrl-item opb-ctrl-item--maxw">
+                  <span>最大宽度</span>
+                  <span class="opb-ctrl-numwrap"><input type="number" id="opb-m-maxw" min="0" max="8192"><em>px</em></span>
+                </label>
+                <label class="opb-ctrl-item opb-ctrl-item--quality">
+                  <span>质量</span>
+                  <input type="range" id="opb-m-quality" min="10" max="100" step="1">
+                  <strong id="opb-m-qval"></strong>
+                </label>
+              </div>
             </div>
             <label class="opb-dropzone" id="opb-dropzone">
               <input type="file" id="opb-file-input" accept="image/*" multiple>
@@ -451,10 +463,10 @@
         const cp = document.createElement("button");
         cp.type = "button";
         cp.className = "opb-btn";
-        cp.textContent = "复制链接";
+        cp.textContent = "复制直链";
         cp.addEventListener("click", () => {
           copyToClipboard(item.uploaded.url, cp);
-          setStatus("纯净直链已复制：" + item.uploaded.url, "ok");
+          setStatus("直链已复制：" + item.uploaded.url, "ok");
         });
         acts.append(ins, cp);
       } else {
@@ -622,7 +634,7 @@
         tile.querySelector('[data-a="ins"]').addEventListener("click", doInsert);
         tile.querySelector('[data-a="cp"]').addEventListener("click", (e) => {
           copyToClipboard(it.url, e.currentTarget);
-          setStatus("已复制纯净直链：" + it.url, "ok");
+          setStatus("已复制直链：" + it.url, "ok");
         });
         tile.querySelector('[data-a="ed"]')?.addEventListener("click", async () => {
           const readQ = new URLSearchParams({ action: "opb_read_image", nonce: cfg.nonce, path: it.path });
@@ -712,7 +724,13 @@
     insertAsGallery = false;
   }
 
-  window.OpenListPhotoBed = { open: openModal, compressImage };
+  window.OpenListPhotoBed = {
+    open: openModal,
+    processImage: (file, opts, wmCfg, meta) =>
+      window.OPBWatermark
+        ? window.OPBWatermark.processImage(file, opts, wmCfg, meta)
+        : Promise.resolve({ blob: file, name: file.name, compressed: false, watermarked: false })
+  };
 
   document.addEventListener("click", (e) => {
     const trigger = e.target.closest(".opb-open-trigger");
@@ -724,8 +742,8 @@
   if (window.wp?.hooks?.addFilter && window.wp?.element && window.wp?.blockEditor && window.wp?.components && window.wp?.compose) {
     const { addFilter } = window.wp.hooks;
     const { createElement: h, Fragment } = window.wp.element;
-    const { BlockControls } = window.wp.blockEditor;
-    const { ToolbarGroup, ToolbarButton } = window.wp.components;
+    const { BlockControls, InspectorControls } = window.wp.blockEditor;
+    const { ToolbarGroup, ToolbarButton, PanelBody, Button } = window.wp.components;
     const { createHigherOrderComponent } = window.wp.compose;
 
     const IMAGE_BLOCKS = new Set(["core/image", "core/gallery", "core/cover", "core/media-text"]);
@@ -735,7 +753,8 @@
         if (!IMAGE_BLOCKS.has(props.name)) {
           return h(BlockEdit, props);
         }
-        const handleOpen = () => {
+        const isGallery = props.name === "core/gallery";
+        const handleOpen = (tab = "upload") => {
           openModal((items) => {
             if (!items.length) return;
             const first = items[0];
@@ -745,7 +764,7 @@
                 const extra = items.slice(1).map((it) => window.wp.blocks.createBlock("core/image", { url: it.url, alt: it.alt || "" }));
                 window.wp.data.dispatch("core/block-editor").insertBlocks(extra);
               }
-            } else if (props.name === "core/gallery" && window.wp?.data?.dispatch?.("core/block-editor") && window.wp?.blocks?.createBlock) {
+            } else if (isGallery && window.wp?.data?.dispatch?.("core/block-editor") && window.wp?.blocks?.createBlock) {
               const inner = items.map((it) => window.wp.blocks.createBlock("core/image", { url: it.url, alt: it.alt || "" }));
               window.wp.data.dispatch("core/block-editor").insertBlocks(inner, undefined, props.clientId);
             } else if (props.name === "core/cover") {
@@ -753,7 +772,7 @@
             } else if (props.name === "core/media-text") {
               props.setAttributes({ mediaUrl: first.url, mediaType: "image", mediaAlt: first.alt || props.attributes.mediaAlt || "", mediaId: undefined });
             }
-          });
+          }, { tab, asGallery: isGallery });
         };
 
         return h(
@@ -767,11 +786,25 @@
               null,
               h(ToolbarButton, {
                 icon: "cloud-upload",
-                label: props.name === "core/gallery" ? "从OpenList批量添加图集图片" : "上传图片到OpenList",
-                onClick: handleOpen
+                label: isGallery ? "从OpenList批量添加画廊图片" : "上传图片到OpenList",
+                onClick: () => handleOpen("upload")
               }, "OpenList")
             )
           ),
+          InspectorControls && PanelBody && Button
+            ? h(
+                InspectorControls,
+                null,
+                h(
+                  PanelBody,
+                  { title: "OpenList图床", initialOpen: true },
+                  h("div", { style: { display: "flex", flexDirection: "column", gap: "8px" } },
+                    h(Button, { variant: "primary", onClick: () => handleOpen("upload") }, isGallery ? "上传并添加到画廊" : "上传图片到OpenList"),
+                    h(Button, { variant: "secondary", onClick: () => handleOpen("browse") }, "从OpenList图库选择")
+                  )
+                )
+              )
+            : null,
           h(BlockEdit, props)
         );
       };
@@ -780,7 +813,6 @@
     addFilter("editor.BlockEdit", "openlist-photo-bed/image-upload-button", withOpenListButton);
 
     const PanelComp = window.wp?.editor?.PluginDocumentSettingPanel || window.wp?.editPost?.PluginDocumentSettingPanel;
-    const { Button } = window.wp.components;
     if (window.wp?.plugins?.registerPlugin && PanelComp && Button) {
       window.wp.plugins.registerPlugin("openlist-photo-bed-sidebar", {
         render: () => h(
@@ -788,7 +820,7 @@
           { name: "openlist-photo-bed-panel", title: "OpenList图床" },
           h("div", { style: { display: "flex", flexDirection: "column", gap: "8px" } },
             h(Button, { variant: "primary", onClick: () => openModal(null, { asGallery: false }) }, "上传 / 插入图片"),
-            h(Button, { variant: "secondary", onClick: () => openModal(null, { asGallery: true }) }, "批量上传 / 插入图集"),
+            h(Button, { variant: "secondary", onClick: () => openModal(null, { asGallery: true }) }, "批量上传 / 插入画廊"),
             h(Button, { variant: "tertiary", onClick: () => openModal(null, { tab: "browse", asGallery: false }) }, "从已传图库选择")
           )
         )

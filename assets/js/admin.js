@@ -181,7 +181,7 @@
       uuid:           { label: "12位随机ID", sample: "k7m2p9x4q1n8" }
     };
     const nameInfo = nameMap[nRule] || nameMap.timestamp_rand;
-    const fname = `${nameInfo.sample}.${ext}`;
+    const fname = `示例图片.${ext}`;
 
     const ruleLabelMap = {
       post_category: "内容分类拼音",
@@ -252,10 +252,10 @@
       }).join("");
     }
 
-    // 4. Bottom row: 链接示例 (concrete example URLs, display only — no copy button)
+    // 4. Bottom row: 图片将会这样子分类上传
     const resolveExampleSub = (t) => {
-      const sampleCat = t.slug === "post" ? "ji-shu-fen-xiang" : "mo-ren-fen-lei";
-      const sampleSlug = t.slug === "post" ? "ye-jian-duan-bo-bi-ji" : (t.slug === "page" ? "about" : "ri-chang-ji-lu");
+      const sampleCat = "示例分类";
+      const sampleSlug = t.slug === "post" ? "示例文章名称" : (t.slug === "page" ? "示例页面名称" : `示例${t.label || "内容"}名称`);
       const sampleId = t.slug === "post" ? "42" : (t.slug === "page" ? "9" : "88");
       if (rule === "post_category") return t.has_taxonomy ? sampleCat : (split ? "" : t.dir);
       if (rule === "category_post") return t.has_taxonomy ? `${sampleCat}/${sampleSlug}` : (split ? sampleSlug : `${t.dir}/${sampleSlug}`);
@@ -278,11 +278,12 @@
       return t.has_taxonomy ? sampleCat : "";
     };
 
+    const exSuffix = opts.includeSign && uMode !== "raw_url" ? "?sign=示例签名" : "";
     const sampleTypes = split ? types.slice(0, 4) : types.slice(0, 2);
     exEl.innerHTML = sampleTypes.map((t, idx) => {
       const prefixSeg = split && rule !== "custom" ? t.dir : "";
       const fullPath = cleanPath([base, prefixSeg, resolveExampleSub(t), fname].filter(Boolean).join("/"));
-      const exUrl = toUrl(fullPath);
+      const exUrl = toUrl(fullPath) + exSuffix;
       const tagCls = idx === 0 ? "" : (idx === 1 ? " is-note" : " is-page");
       return `<div class="opb-ex-line"><span class="opb-ex-tag${tagCls}">${escapeHtml(t.label)}</span><code>${escapeHtml(exUrl)}</code></div>`;
     }).join("");
@@ -555,11 +556,12 @@
         pathRule: $("opb-wiz-rule")?.value || "post_category",
         nameRule: $("opb-wiz-namerule")?.value || "timestamp_rand",
         format: $("opb-wiz-fmt")?.value || "webp",
-        urlMode: $("opb-wiz-urlmode")?.value || "direct"
+        urlMode: $("opb-wiz-urlmode")?.value || "direct",
+        includeSign: $("opb-wiz-sign")?.value === "1"
       });
     };
 
-    ["opb-wiz-split", "opb-wiz-rule", "opb-wiz-namerule", "opb-wiz-fmt", "opb-wiz-urlmode"].forEach((id) => {
+    ["opb-wiz-split", "opb-wiz-rule", "opb-wiz-namerule", "opb-wiz-fmt", "opb-wiz-urlmode", "opb-wiz-sign"].forEach((id) => {
       $(id)?.addEventListener("change", updateWizPreview);
       $(id)?.addEventListener("input", updateWizPreview);
     });
@@ -567,6 +569,17 @@
     $("opb-wiz-quality")?.addEventListener("input", (e) => {
       const qv = $("opb-wiz-qval");
       if (qv) qv.textContent = `${e.target.value}%`;
+    });
+
+    const syncWizWm = () => {
+      const box = $("opb-wiz-wm-opts");
+      if (box) box.hidden = !$("opb-wiz-wm-enabled")?.checked;
+    };
+    $("opb-wiz-wm-enabled")?.addEventListener("change", syncWizWm);
+    syncWizWm();
+    $("opb-wiz-wm-op")?.addEventListener("input", (e) => {
+      const el = $("opb-wiz-wm-opval");
+      if (el) el.textContent = `${e.target.value}%`;
     });
 
     wizardEl.querySelectorAll("[data-wiz-go]").forEach((btn) => {
@@ -624,9 +637,15 @@
       try {
         const splitVal = $("opb-wiz-split")?.checked ? "1" : "0";
         const compVal = $("opb-wiz-compress")?.checked ? "1" : "0";
+        const signVal = $("opb-wiz-sign")?.value || "0";
         const qVal = $("opb-wiz-quality")?.value || "82";
         const maxWVal = $("opb-wiz-maxw")?.value || "1920";
         const maxSizeVal = $("opb-wiz-maxsize")?.value || "10";
+        const wmEnabled = $("opb-wiz-wm-enabled")?.checked ? "1" : "0";
+        const wmType = $("opb-wiz-wm-type")?.value || "text";
+        const wmPos = $("opb-wiz-wm-pos")?.value || "br";
+        const wmText = $("opb-wiz-wm-text")?.value || "© {site}";
+        const wmOp = $("opb-wiz-wm-op")?.value || "55";
         const res = await apiPost("opb_init_save", {
           ...getWizCreds(),
           base_path: chosen,
@@ -636,9 +655,15 @@
           name_rule: $("opb-wiz-namerule")?.value || "timestamp_rand",
           output_format: $("opb-wiz-fmt")?.value || "webp",
           url_mode: $("opb-wiz-urlmode")?.value || "direct",
+          include_sign: signVal,
           quality: qVal,
           max_width: maxWVal,
-          max_size_mb: maxSizeVal
+          max_size_mb: maxSizeVal,
+          wm_enabled: wmEnabled,
+          wm_type: wmType,
+          wm_position: wmPos,
+          wm_text: wmText,
+          wm_opacity: wmOp
         });
         showNotice(res.message, "ok");
         if (form) {
@@ -652,6 +677,7 @@
           $("opb-name-rule").value = $("opb-wiz-namerule")?.value || "timestamp_rand";
           $("opb-output-format").value = $("opb-wiz-fmt")?.value || "webp";
           $("opb-url-mode").value = $("opb-wiz-urlmode")?.value || "direct";
+          if ($("opb-include-sign")) $("opb-include-sign").value = signVal;
           const compBox = form.querySelector('input[type="checkbox"][name$="[compress_enabled]"]');
           if (compBox) compBox.checked = compVal === "1";
           const qRange = $("opb-quality-range");
@@ -662,6 +688,11 @@
           if (mwIn) mwIn.value = maxWVal;
           const msIn = form.querySelector('input[name$="[max_size_mb]"]');
           if (msIn) msIn.value = maxSizeVal;
+          if ($("opb-wm-enabled")) $("opb-wm-enabled").checked = wmEnabled === "1";
+          if ($("opb-wm-type")) $("opb-wm-type").value = wmType;
+          if ($("opb-wm-position")) $("opb-wm-position").value = wmPos;
+          if ($("opb-wm-text")) $("opb-wm-text").value = wmText;
+          if ($("opb-wm-opacity")) $("opb-wm-opacity").value = wmOp;
           const barUrl = $("opb-bar-url");
           if (barUrl) barUrl.textContent = getWizCreds().api_url;
           const barPath = $("opb-bar-path");
@@ -738,7 +769,8 @@
       nameRule: $("opb-name-rule")?.value || "timestamp_rand",
       urlMode: urlMode?.value || "direct",
       cdnDomain: $("opb-cdn-domain")?.value || "",
-      stripPrefix: $("opb-strip-prefix")?.value || ""
+      stripPrefix: $("opb-strip-prefix")?.value || "",
+      includeSign: $("opb-include-sign")?.value === "1"
     });
   }
 

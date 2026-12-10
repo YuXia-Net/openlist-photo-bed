@@ -49,7 +49,15 @@
     if (statusEl) statusEl.textContent = msg;
   }
 
-  async function copyText(text, label = "已复制图片直链", btn = null) {
+  const defaultCopyFmt = ["url", "markdown", "html"].includes(cfg.copyFormat) ? cfg.copyFormat : "url";
+  const quickCopyLabel = defaultCopyFmt === "markdown" ? "复制MD" : (defaultCopyFmt === "html" ? "复制HTML" : "复制直链");
+  function pickQuickCopy(fmts) {
+    if (defaultCopyFmt === "markdown") return { text: fmts.md, label: "已复制Markdown代码" };
+    if (defaultCopyFmt === "html") return { text: fmts.html, label: "已复制HTML代码" };
+    return { text: fmts.url, label: "已复制直链" };
+  }
+
+  async function copyText(text, label = "已复制直链", btn = null) {
     if (!text) return;
     if (window.OPBToast) {
       await window.OPBToast.copy(text, label, btn);
@@ -120,7 +128,7 @@
       <label class="opb-fm-selall"><input type="checkbox" id="opb-fm-selall"> 全选</label>
       <span id="opb-fm-selcount">已选0项</span>
       <div class="opb-fm-batch-acts">
-        <button type="button" class="opb-btn opb-btn--primary" id="opb-fm-burl">复制链接</button>
+        <button type="button" class="opb-btn opb-btn--primary" id="opb-fm-burl">复制直链</button>
         <button type="button" class="opb-btn" id="opb-fm-bmd">复制Markdown</button>
         ${cfg.canDelete ? `<button type="button" class="opb-btn" id="opb-fm-bmove">移动</button>` : ""}
         <button type="button" class="opb-btn" id="opb-fm-bcopy">复制</button>
@@ -142,7 +150,7 @@
     </div>
     <div class="opb-fm-foot">
       <span id="opb-fm-status">加载中…</span>
-      <span class="opb-fm-hint">拖入图片或按 Ctrl+V 直接上传</span>
+      <span class="opb-fm-hint">直链偏好：${cfg.includeSign ? "保留?sign=签名" : "不带签名"} · 拖入图片或按Ctrl+V直接上传</span>
     </div>
   `;
 
@@ -271,7 +279,7 @@
       </div>
       <div class="opb-insp-links">
         <div class="opb-insp-linkrow">
-          <div class="opb-insp-linkhead"><span>图片直链</span><button type="button" class="opb-btn opb-btn--primary" data-icp="url">复制链接</button></div>
+          <div class="opb-insp-linkhead"><span>图片直链</span><button type="button" class="opb-btn opb-btn--primary" data-icp="url">复制直链</button></div>
           <input type="text" readonly value="${escapeHtml(fmts.url)}">
         </div>
         <div class="opb-insp-linkrow">
@@ -316,7 +324,7 @@
     inspEl.querySelectorAll("[data-icp]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const k = btn.dataset.icp;
-        const labels = { url: "已复制纯净直链", md: "已复制Markdown代码", html: "已复制HTML代码", ubb: "已复制BBCode代码" };
+        const labels = { url: "已复制直链", md: "已复制Markdown代码", html: "已复制HTML代码", ubb: "已复制BBCode代码" };
         copyText(fmts[k], labels[k] || "已复制", btn);
       });
     });
@@ -349,7 +357,7 @@
               ${imgs.length > 1 ? `<button type="button" class="opb-lb-nav opb-lb-next" aria-label="下一张">›</button>` : ""}
             </div>
             <div class="opb-lb-meta">
-              <div class="opb-lb-urlrow"><span>纯净直链</span><code>${escapeHtml(fmts.url)}</code><button type="button" class="opb-btn opb-btn--primary" data-cp="url">复制直链</button></div>
+              <div class="opb-lb-urlrow"><span>图片直链</span><code>${escapeHtml(fmts.url)}</code><button type="button" class="opb-btn opb-btn--primary" data-cp="url">复制直链</button></div>
               <div class="opb-lb-urlrow"><span>Markdown</span><code>${escapeHtml(fmts.md)}</code><button type="button" class="opb-btn" data-cp="md">复制</button></div>
               <div class="opb-lb-urlrow"><span>HTML</span><code>${escapeHtml(fmts.html)}</code><button type="button" class="opb-btn" data-cp="html">复制</button></div>
             </div>
@@ -370,7 +378,7 @@
       modal.querySelectorAll("[data-cp]").forEach((btn) => {
         btn.addEventListener("click", () => {
           const k = btn.dataset.cp;
-          const labels = { url: "已复制纯净直链", md: "已复制Markdown代码", html: "已复制HTML代码" };
+          const labels = { url: "已复制直链", md: "已复制Markdown代码", html: "已复制HTML代码" };
           copyText(fmts[k], labels[k] || "已复制", btn);
         });
       });
@@ -673,7 +681,7 @@
             ${thumbHtml}
             ${item.is_dir ? "" : `
               <div class="opb-card-overlay">
-                <button type="button" class="opb-ov-btn is-pri" data-a="url">复制链接</button>
+                <button type="button" class="opb-ov-btn is-pri" data-a="quick">${quickCopyLabel}</button>
                 <button type="button" class="opb-ov-btn" data-a="edit">编辑</button>
               </div>`}
           </div>
@@ -746,7 +754,8 @@
           e.stopPropagation();
           const a = btn.dataset.a;
           if (a === "open") navigate(item.path);
-          else if (a === "url") copyText(fmts.url, "已复制纯净直链", btn);
+          else if (a === "quick") { const picked = pickQuickCopy(fmts); copyText(picked.text, picked.label, btn); }
+          else if (a === "url") copyText(fmts.url, "已复制直链", btn);
           else if (a === "md") copyText(fmts.md, "已复制Markdown代码", btn);
           else if (a === "edit") openRemoteEditor(item);
           else if (a === "rename") runRename(item);
@@ -923,7 +932,7 @@
   $("opb-fm-burl").addEventListener("click", (e) => {
     const urls = state.items.filter((it) => !it.is_dir && state.selected.has(it.name)).map((it) => it.url);
     if (!urls.length) { notify("所选项目中没有图片", "info"); return; }
-    copyText(urls.join("\n"), `已复制${urls.length}条纯净直链`, e.currentTarget);
+    copyText(urls.join("\n"), `已复制${urls.length}条直链`, e.currentTarget);
   });
   $("opb-fm-bmd").addEventListener("click", (e) => {
     const mds = state.items.filter((it) => !it.is_dir && state.selected.has(it.name)).map((it) => buildFormats(it).md);

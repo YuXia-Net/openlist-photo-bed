@@ -29,7 +29,7 @@
 
 1. 从[Releases](https://github.com/YuXia-Net/openlist-photo-bed/releases)下载`openlist-photo-bed-1.0.zip`。
 2. 在WordPress后台进入「插件 → 安装插件 → 上传插件」，上传并启用。
-3. 点击左侧栏「OpenList图床」，按3步引导填好服务地址、Token（或账号密码）、存储目录和压缩参数即可。
+3. 点击左侧栏「OpenList图床」，按4步引导填好服务地址、Token（或账号密码）、存储目录、分类规则和压缩/水印参数即可。
 
 > 上传大图遇到体积超限时，可以到「OpenList图床 → 图床设置 → 图片压缩与上传限制」调大上限，同时注意PHP本身的`upload_max_filesize`和`post_max_size`。
 

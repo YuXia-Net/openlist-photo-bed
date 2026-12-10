@@ -272,7 +272,11 @@ final class OPB_API {
 				$rel = substr( $rel, strlen( $strip ) );
 			}
 			if ( '' !== $cdn ) {
-				return esc_url_raw( $cdn . $rel, array( 'http', 'https' ) );
+				$cdn_url = $cdn . $rel;
+				if ( ! empty( $this->opts['include_sign'] ) && '' !== $sign ) {
+					$cdn_url .= '?sign=' . rawurlencode( $sign );
+				}
+				return esc_url_raw( $cdn_url, array( 'http', 'https' ) );
 			}
 		}
 

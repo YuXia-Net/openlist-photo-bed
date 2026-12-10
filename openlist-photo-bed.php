@@ -151,6 +151,7 @@ final class OpenList_Photo_Bed {
 			'allowedExts'     => array_values( array_filter( array_map( 'trim', explode( ',', strtolower( $opts['allowed_exts'] ) ) ) ) ),
 			'lazyLoad'        => (bool) $opts['lazy_load'],
 			'includeSign'     => ! empty( $opts['include_sign'] ),
+			'copyFormat'      => (string) ( $opts['copy_format'] ?? 'url' ),
 			'watermark'       => OPB_Settings::watermark_config( $opts ),
 		);
 	}
@@ -192,6 +193,12 @@ final class OpenList_Photo_Bed {
 		if ( ! in_array( $hook, array( 'post.php', 'post-new.php' ), true ) || ! current_user_can( 'upload_files' ) ) {
 			return;
 		}
+		if ( function_exists( 'get_current_screen' ) ) {
+			$screen = get_current_screen();
+			if ( $screen && method_exists( $screen, 'is_block_editor' ) && $screen->is_block_editor() ) {
+				return;
+			}
+		}
 		wp_enqueue_style( 'opb-editor', OPB_URL . 'assets/css/editor.css', array(), $this->asset_ver( 'assets/css/editor.css' ) );
 		wp_enqueue_script( 'opb-watermark', OPB_URL . 'assets/js/watermark.js', array(), $this->asset_ver( 'assets/js/watermark.js' ), true );
 		wp_enqueue_script( 'opb-image-editor', OPB_URL . 'assets/js/image-editor.js', array( 'opb-watermark' ), $this->asset_ver( 'assets/js/image-editor.js' ), true );
@@ -206,10 +213,13 @@ final class OpenList_Photo_Bed {
 		wp_enqueue_style( 'opb-editor', OPB_URL . 'assets/css/editor.css', array(), $this->asset_ver( 'assets/css/editor.css' ) );
 		wp_enqueue_script( 'opb-watermark', OPB_URL . 'assets/js/watermark.js', array(), $this->asset_ver( 'assets/js/watermark.js' ), true );
 		wp_enqueue_script( 'opb-image-editor', OPB_URL . 'assets/js/image-editor.js', array( 'opb-watermark' ), $this->asset_ver( 'assets/js/image-editor.js' ), true );
+		if ( wp_script_is( 'opb-editor', 'registered' ) ) {
+			wp_deregister_script( 'opb-editor' );
+		}
 		wp_enqueue_script(
 			'opb-editor',
 			OPB_URL . 'assets/js/editor.js',
-			array( 'opb-watermark', 'opb-image-editor', 'wp-hooks', 'wp-element', 'wp-components', 'wp-block-editor', 'wp-compose', 'wp-data', 'wp-blocks', 'wp-plugins' ),
+			array( 'opb-watermark', 'opb-image-editor', 'wp-hooks', 'wp-element', 'wp-components', 'wp-block-editor', 'wp-compose', 'wp-data', 'wp-blocks', 'wp-plugins', 'wp-editor' ),
 			$this->asset_ver( 'assets/js/editor.js' ),
 			true
 		);
@@ -741,10 +751,16 @@ final class OpenList_Photo_Bed {
 			'name_rule'        => isset( $_POST['name_rule'] ) ? wp_unslash( (string) $_POST['name_rule'] ) : $prev['name_rule'],
 			'output_format'    => isset( $_POST['output_format'] ) ? wp_unslash( (string) $_POST['output_format'] ) : $prev['output_format'],
 			'url_mode'         => isset( $_POST['url_mode'] ) ? wp_unslash( (string) $_POST['url_mode'] ) : $prev['url_mode'],
+			'include_sign'     => isset( $_POST['include_sign'] ) ? ( empty( $_POST['include_sign'] ) ? 0 : 1 ) : (int) ( $prev['include_sign'] ?? 0 ),
 			'compress_enabled' => isset( $_POST['compress_enabled'] ) ? ( empty( $_POST['compress_enabled'] ) ? 0 : 1 ) : $prev['compress_enabled'],
 			'quality'          => isset( $_POST['quality'] ) ? absint( $_POST['quality'] ) : $prev['quality'],
 			'max_width'        => isset( $_POST['max_width'] ) ? absint( $_POST['max_width'] ) : $prev['max_width'],
 			'max_size_mb'      => isset( $_POST['max_size_mb'] ) ? absint( $_POST['max_size_mb'] ) : $prev['max_size_mb'],
+			'wm_enabled'       => isset( $_POST['wm_enabled'] ) ? ( empty( $_POST['wm_enabled'] ) ? 0 : 1 ) : (int) ( $prev['wm_enabled'] ?? 0 ),
+			'wm_type'          => isset( $_POST['wm_type'] ) ? wp_unslash( (string) $_POST['wm_type'] ) : (string) ( $prev['wm_type'] ?? 'text' ),
+			'wm_text'          => isset( $_POST['wm_text'] ) ? wp_unslash( (string) $_POST['wm_text'] ) : (string) ( $prev['wm_text'] ?? '© {site}' ),
+			'wm_opacity'       => isset( $_POST['wm_opacity'] ) ? absint( $_POST['wm_opacity'] ) : (int) ( $prev['wm_opacity'] ?? 55 ),
+			'wm_position'      => isset( $_POST['wm_position'] ) ? wp_unslash( (string) $_POST['wm_position'] ) : (string) ( $prev['wm_position'] ?? 'br' ),
 			'auto_mkdir'       => 1,
 		) );
 
