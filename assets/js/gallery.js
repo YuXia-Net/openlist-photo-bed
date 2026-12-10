@@ -545,12 +545,22 @@
   }
 
   async function uploadFiles(files) {
-    const imgs = Array.from(files).filter((f) => f.type.startsWith("image/"));
-    if (!imgs.length) return;
-    notify(`正在处理并上传${imgs.length}张图片到${state.path}…`, "info");
+    const all = Array.from(files || []);
+    const imgs = all.filter((f) => f.type.startsWith("image/"));
+    if (!imgs.length) {
+      if (all.length) notify("仅支持上传图片文件", "err");
+      return;
+    }
+    if (imgs.length < all.length) {
+      notify(`已跳过${all.length - imgs.length}个非图片文件`, "info");
+    }
+    notify(`正在处理并上传${imgs.length}张图片…`, "info");
     let ok = 0;
     let lastUrl = "";
     let savedBytes = 0;
+    const failMsgs = [];
+    const maxMb = Math.max(0.5, Number(cfg.maxSizeMb) || 10);
+    const maxBytes = Math.round(maxMb * 1048576);
     const wmCfg = cfg.watermark && cfg.watermark.enabled ? cfg.watermark : null;
     for (let i = 0; i < imgs.length; i++) {
       const file = imgs[i];
@@ -573,6 +583,10 @@
           outName = file.name;
         }
       }
+      if (outBlob.size > maxBytes) {
+        failMsgs.push(`${file.name}（${formatBytes(outBlob.size)}）超过${maxMb}MB上限，请前往「图床设置」调大单文件上限`);
+        continue;
+      }
       const fd = new FormData();
       fd.append("action", "opb_upload");
       fd.append("nonce", cfg.nonce);
@@ -580,22 +594,34 @@
       fd.append("target_dir", state.path);
       try {
         const res = await fetch(cfg.ajaxUrl, { method: "POST", credentials: "same-origin", body: fd });
-        const data = await res.json();
-        if (res.ok && data.success) {
+        let data = null;
+        try {
+          data = await res.json();
+        } catch {
+          throw new Error(res.status === 413 ? `文件体积超过服务器限制（HTTP 413），请开启压缩或调大服务器上传限制` : `服务器返回异常（HTTP ${res.status}）`);
+        }
+        if (res.ok && data && data.success) {
           ok++;
           lastUrl = data.data.url || "";
+        } else {
+          failMsgs.push(`${file.name}：${data?.data?.message || "上传失败"}`);
         }
-      } catch {
+      } catch (err) {
+        failMsgs.push(`${file.name}：${err.message || "网络异常，上传失败"}`);
       }
       statusEl.textContent = `正在上传 (${i + 1}/${imgs.length})…`;
     }
-    const saveNote = savedBytes > 2048 ? ` · 共节省${formatBytes(savedBytes)}` : "";
-    if (ok === 1 && lastUrl) {
-      await copyText(lastUrl, `上传成功，已自动复制直链${saveNote}`);
+    const saveNote = savedBytes > 2048 ? ` · 节省${formatBytes(savedBytes)}` : "";
+    if (ok === 1 && !failMsgs.length && lastUrl) {
+      await copyText(lastUrl, `上传完成，已复制链接${saveNote}`);
+    } else if (ok > 0 && !failMsgs.length) {
+      notify(`已上传${ok}张图片${saveNote}`, "ok");
+    } else if (ok > 0 && failMsgs.length) {
+      notify(`成功${ok}张，失败${failMsgs.length}张`, "err", failMsgs[0]);
     } else {
-      notify(`已上传${ok}/${imgs.length}张图片到${state.path}${saveNote}`, ok ? "ok" : "err");
+      notify("上传失败", "err", failMsgs[0] || "请检查OpenList连接状态与文件大小限制");
     }
-    await load(state.path, true);
+    if (ok > 0) await load(state.path, true);
   }
 
   function renderStage() {

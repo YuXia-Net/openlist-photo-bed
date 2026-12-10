@@ -503,11 +503,13 @@
 
   async function uploadSingle(item) {
     if (item.preparing) await prepareItem(item);
-    const maxBytes = Math.round((Number(cfg.maxSizeMb) || 10) * 1048576);
+    const maxMb = Number(cfg.maxSizeMb) || 10;
+    const maxBytes = Math.round(maxMb * 1048576);
     if (item.outSize > maxBytes) {
       item.status = "error";
-      item.error = `文件超出${cfg.maxSizeMb}MB限制，请调低压缩质量或最大宽度`;
+      item.error = `文件（${formatBytes(item.outSize)}）超出${maxMb}MB上限，可调低压缩质量，或前往「OpenList图床 → 图床设置」调大单文件上限`;
       renderQueue();
+      window.OPBToast?.show("文件超过大小上限", "err", item.error);
       return null;
     }
     item.status = "uploading";
@@ -525,7 +527,12 @@
     fd.append("file", item.blob, item.outName);
     try {
       const res = await fetch(cfg.ajaxUrl, { method: "POST", credentials: "same-origin", body: fd });
-      const data = await res.json();
+      let data = null;
+      try {
+        data = await res.json();
+      } catch {
+        throw new Error(res.status === 413 ? "文件超过服务器上传限制（HTTP 413），请开启压缩或调大服务器限制" : `服务器返回异常（HTTP ${res.status}）`);
+      }
       if (!res.ok || !data.success) throw new Error(data.data?.message || "上传失败");
       item.status = "done";
       item.uploaded = data.data;
@@ -535,6 +542,7 @@
       item.status = "error";
       item.error = err.message || "上传失败";
       renderQueue();
+      window.OPBToast?.show("上传失败", "err", item.error);
       return null;
     }
   }

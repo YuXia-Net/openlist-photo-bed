@@ -290,20 +290,37 @@ final class OpenList_Photo_Bed {
 		if ( ! current_user_can( 'upload_files' ) ) {
 			wp_send_json_error( array( 'message' => '当前账号无上传权限。' ), 403 );
 		}
-		if ( empty( $_FILES['file'] ) || ! is_array( $_FILES['file'] ) || UPLOAD_ERR_OK !== (int) ( $_FILES['file']['error'] ?? UPLOAD_ERR_NO_FILE ) ) {
-			wp_send_json_error( array( 'message' => '未收到有效的图片文件。' ), 400 );
+		if ( empty( $_FILES['file'] ) || ! is_array( $_FILES['file'] ) ) {
+			wp_send_json_error( array( 'message' => '未收到上传文件，请重新选择图片。若文件较大，请检查服务器PHP的post_max_size限制。' ), 400 );
+		}
+		$upload_err = (int) ( $_FILES['file']['error'] ?? UPLOAD_ERR_NO_FILE );
+		if ( UPLOAD_ERR_OK !== $upload_err ) {
+			if ( UPLOAD_ERR_INI_SIZE === $upload_err || UPLOAD_ERR_FORM_SIZE === $upload_err ) {
+				wp_send_json_error( array( 'message' => '文件体积超过服务器PHP上传限制（upload_max_filesize=' . ini_get( 'upload_max_filesize' ) . '），请开启本地压缩或在服务器PHP配置中调大上限。' ), 400 );
+			}
+			if ( UPLOAD_ERR_PARTIAL === $upload_err ) {
+				wp_send_json_error( array( 'message' => '文件上传中断，请检查网络后重试。' ), 400 );
+			}
+			if ( UPLOAD_ERR_NO_TMP_DIR === $upload_err || UPLOAD_ERR_CANT_WRITE === $upload_err ) {
+				wp_send_json_error( array( 'message' => '服务器临时目录不可写，请检查PHP临时目录权限。' ), 500 );
+			}
+			wp_send_json_error( array( 'message' => '未收到有效的图片文件（错误码：' . $upload_err . '）。' ), 400 );
 		}
 
 		$opts = OPB_Settings::get();
 		if ( empty( $opts['initialized'] ) || '' === trim( (string) $opts['api_url'] ) || '' === trim( (string) $opts['base_path'] ) ) {
-			wp_send_json_error( array( 'message' => '插件尚未完成初始化，请前往左侧栏“OpenList图床 → 图床设置”完成配置。' ), 400 );
+			wp_send_json_error( array( 'message' => '尚未完成初始化配置，请前往「OpenList图床 → 图床设置」完成连接。' ), 400 );
 		}
 
 		$file = $_FILES['file'];
 		$size = (int) ( $file['size'] ?? 0 );
 		$max_bytes = (int) round( max( 0.5, (float) $opts['max_size_mb'] ) * 1048576 );
-		if ( $size <= 0 || $size > $max_bytes ) {
-			wp_send_json_error( array( 'message' => '文件大小超出限制（上限' . $opts['max_size_mb'] . 'MB）。' ), 400 );
+		if ( $size <= 0 ) {
+			wp_send_json_error( array( 'message' => '文件内容为空，无法上传。' ), 400 );
+		}
+		if ( $size > $max_bytes ) {
+			$actual_mb = number_format( $size / 1048576, 2 );
+			wp_send_json_error( array( 'message' => '文件大小（' . $actual_mb . 'MB）超过限制（当前上限' . $opts['max_size_mb'] . 'MB），请前往「OpenList图床 → 图床设置 → 图片压缩与上传限制」调大单文件上限。' ), 400 );
 		}
 
 		$orig_name = sanitize_file_name( wp_unslash( (string) ( $file['name'] ?? 'image.webp' ) ) );
@@ -313,7 +330,7 @@ final class OpenList_Photo_Bed {
 			$allowed[] = 'jpeg';
 		}
 		if ( ! $ext || ! in_array( $ext, $allowed, true ) ) {
-			wp_send_json_error( array( 'message' => '不支持的文件格式：.' . esc_html( $ext ) ), 400 );
+			wp_send_json_error( array( 'message' => '不支持的文件格式：.' . esc_html( $ext ) . '。如需允许该格式，请前往「OpenList图床 → 图床设置 → 允许的格式」中添加。' ), 400 );
 		}
 
 		$tmp = (string) ( $file['tmp_name'] ?? '' );
@@ -334,7 +351,7 @@ final class OpenList_Photo_Bed {
 			$binary = $sanitized;
 			$size = strlen( $binary );
 		} elseif ( ! self::verify_raster_magic( $binary, $ext ) ) {
-			wp_send_json_error( array( 'message' => '文件校验失败，请上传有效的图片文件。' ), 400 );
+			wp_send_json_error( array( 'message' => '图片内容校验未通过（可能文件已损坏、扩展名与实际格式不符，或分辨率超过16384px）。' ), 400 );
 		}
 
 		$post_id = isset( $_POST['post_id'] ) ? absint( $_POST['post_id'] ) : 0;
@@ -724,9 +741,11 @@ final class OpenList_Photo_Bed {
 			'name_rule'        => isset( $_POST['name_rule'] ) ? wp_unslash( (string) $_POST['name_rule'] ) : $prev['name_rule'],
 			'output_format'    => isset( $_POST['output_format'] ) ? wp_unslash( (string) $_POST['output_format'] ) : $prev['output_format'],
 			'url_mode'         => isset( $_POST['url_mode'] ) ? wp_unslash( (string) $_POST['url_mode'] ) : $prev['url_mode'],
+			'compress_enabled' => isset( $_POST['compress_enabled'] ) ? ( empty( $_POST['compress_enabled'] ) ? 0 : 1 ) : $prev['compress_enabled'],
 			'quality'          => isset( $_POST['quality'] ) ? absint( $_POST['quality'] ) : $prev['quality'],
+			'max_width'        => isset( $_POST['max_width'] ) ? absint( $_POST['max_width'] ) : $prev['max_width'],
+			'max_size_mb'      => isset( $_POST['max_size_mb'] ) ? absint( $_POST['max_size_mb'] ) : $prev['max_size_mb'],
 			'auto_mkdir'       => 1,
-			'compress_enabled' => 1,
 		) );
 
 		$clean_url = OPB_API::validate_endpoint_url( $raw['api_url'] );

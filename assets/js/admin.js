@@ -564,6 +564,11 @@
       $(id)?.addEventListener("input", updateWizPreview);
     });
 
+    $("opb-wiz-quality")?.addEventListener("input", (e) => {
+      const qv = $("opb-wiz-qval");
+      if (qv) qv.textContent = `${e.target.value}%`;
+    });
+
     wizardEl.querySelectorAll("[data-wiz-go]").forEach((btn) => {
       btn.addEventListener("click", () => goStep(Number(btn.dataset.wizGo)));
     });
@@ -618,15 +623,22 @@
       showNotice("正在保存配置…");
       try {
         const splitVal = $("opb-wiz-split")?.checked ? "1" : "0";
+        const compVal = $("opb-wiz-compress")?.checked ? "1" : "0";
+        const qVal = $("opb-wiz-quality")?.value || "82";
+        const maxWVal = $("opb-wiz-maxw")?.value || "1920";
+        const maxSizeVal = $("opb-wiz-maxsize")?.value || "10";
         const res = await apiPost("opb_init_save", {
           ...getWizCreds(),
           base_path: chosen,
           split_post_type: splitVal,
+          compress_enabled: compVal,
           path_rule: $("opb-wiz-rule")?.value || "post_category",
           name_rule: $("opb-wiz-namerule")?.value || "timestamp_rand",
           output_format: $("opb-wiz-fmt")?.value || "webp",
           url_mode: $("opb-wiz-urlmode")?.value || "direct",
-          quality: "82"
+          quality: qVal,
+          max_width: maxWVal,
+          max_size_mb: maxSizeVal
         });
         showNotice(res.message, "ok");
         if (form) {
@@ -640,6 +652,16 @@
           $("opb-name-rule").value = $("opb-wiz-namerule")?.value || "timestamp_rand";
           $("opb-output-format").value = $("opb-wiz-fmt")?.value || "webp";
           $("opb-url-mode").value = $("opb-wiz-urlmode")?.value || "direct";
+          const compBox = form.querySelector('input[type="checkbox"][name$="[compress_enabled]"]');
+          if (compBox) compBox.checked = compVal === "1";
+          const qRange = $("opb-quality-range");
+          if (qRange) qRange.value = qVal;
+          const qBadge = $("opb-quality-badge");
+          if (qBadge) qBadge.textContent = qVal + "%";
+          const mwIn = form.querySelector('input[name$="[max_width]"]');
+          if (mwIn) mwIn.value = maxWVal;
+          const msIn = form.querySelector('input[name$="[max_size_mb]"]');
+          if (msIn) msIn.value = maxSizeVal;
           const barUrl = $("opb-bar-url");
           if (barUrl) barUrl.textContent = getWizCreds().api_url;
           const barPath = $("opb-bar-path");

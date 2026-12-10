@@ -983,49 +983,65 @@ final class OPB_Settings {
 				</div>
 
 				<div class="opb-wiz-pane" data-wiz-pane="3" hidden>
-					<h3>第3步：确认目录规则与压缩方式</h3>
-					<p class="opb-wiz-desc">已自动识别当前站点的全部内容类型（兼容各类主题与插件自定义文章类型）。完成配置后即可在编辑器中直接使用。</p>
+					<h3>第3步：目录规则、压缩与上限</h3>
+					<p class="opb-wiz-desc">按需调整存储规则、浏览器本地压缩和单文件大小上限，完成后即可直接使用，后续随时可改。</p>
 					<?php self::render_presets( 'wiz' ); ?>
 					<div class="opb-grid">
-						<label class="opb-field opb-check-field opb-field--wide">
+						<label class="opb-field opb-check-field">
 							<input type="checkbox" id="opb-wiz-split" <?php checked( $o['split_post_type'], 1 ); ?>>
-							<span>按内容类型分目录存放（自动将文章、页面及当前站点自定义文章类型分开存放）</span>
+							<span>文章、说说、页面分开存放</span>
+						</label>
+						<label class="opb-field opb-check-field">
+							<input type="checkbox" id="opb-wiz-compress" <?php checked( $o['compress_enabled'], 1 ); ?>>
+							<span>上传前在浏览器自动压缩</span>
 						</label>
 						<label class="opb-field">
 							<span>子目录规则</span>
 							<select id="opb-wiz-rule">
-								<option value="post_category" <?php selected( $o['path_rule'], 'post_category' ); ?>>按文章分类（中文自动转拼音）</option>
-								<option value="category_post" <?php selected( $o['path_rule'], 'category_post' ); ?>>按文章分类/文章标题</option>
-								<option value="post_slug" <?php selected( $o['path_rule'], 'post_slug' ); ?>>按文章标题（中文自动转拼音）</option>
-								<option value="post_id" <?php selected( $o['path_rule'], 'post_id' ); ?>>按文章ID（post-42）</option>
-								<option value="date_ym" <?php selected( $o['path_rule'], 'date_ym' ); ?>>按年月（2026/12）</option>
-								<option value="date_ymd" <?php selected( $o['path_rule'], 'date_ymd' ); ?>>按年月日（2026/12/06）</option>
-								<option value="flat" <?php selected( $o['path_rule'], 'flat' ); ?>>平铺存储</option>
+								<option value="post_category" <?php selected( $o['path_rule'], 'post_category' ); ?>>按分类</option>
+								<option value="category_post" <?php selected( $o['path_rule'], 'category_post' ); ?>>按分类/标题</option>
+								<option value="post_slug" <?php selected( $o['path_rule'], 'post_slug' ); ?>>按标题</option>
+								<option value="post_id" <?php selected( $o['path_rule'], 'post_id' ); ?>>按文章ID</option>
+								<option value="date_ym" <?php selected( $o['path_rule'], 'date_ym' ); ?>>按年/月</option>
+								<option value="date_ymd" <?php selected( $o['path_rule'], 'date_ymd' ); ?>>按年/月/日</option>
+								<option value="flat" <?php selected( $o['path_rule'], 'flat' ); ?>>不建子目录</option>
 							</select>
 						</label>
 						<label class="opb-field">
-							<span>文件命名规则</span>
+							<span>文件命名</span>
 							<select id="opb-wiz-namerule">
-								<option value="timestamp_rand" <?php selected( $o['name_rule'], 'timestamp_rand' ); ?>>时间戳+随机字符</option>
-								<option value="pinyin_short" <?php selected( $o['name_rule'], 'pinyin_short' ); ?>>原文件名拼音+短码</option>
-								<option value="md5_short" <?php selected( $o['name_rule'], 'md5_short' ); ?>>内容MD5前12位（自动去重）</option>
-								<option value="uuid" <?php selected( $o['name_rule'], 'uuid' ); ?>>12位随机ID</option>
+								<option value="timestamp_rand" <?php selected( $o['name_rule'], 'timestamp_rand' ); ?>>时间+随机字符</option>
+								<option value="pinyin_short" <?php selected( $o['name_rule'], 'pinyin_short' ); ?>>原名拼音+短码</option>
+								<option value="md5_short" <?php selected( $o['name_rule'], 'md5_short' ); ?>>MD5去重</option>
+								<option value="uuid" <?php selected( $o['name_rule'], 'uuid' ); ?>>随机ID</option>
 							</select>
 						</label>
 						<label class="opb-field">
 							<span>输出格式</span>
 							<select id="opb-wiz-fmt">
 								<option value="webp" <?php selected( $o['output_format'], 'webp' ); ?>>WebP（推荐）</option>
-								<option value="avif" <?php selected( $o['output_format'], 'avif' ); ?>>AVIF（不支持时回退WebP）</option>
+								<option value="avif" <?php selected( $o['output_format'], 'avif' ); ?>>AVIF</option>
 								<option value="jpeg" <?php selected( $o['output_format'], 'jpeg' ); ?>>JPEG</option>
 								<option value="png" <?php selected( $o['output_format'], 'png' ); ?>>PNG</option>
-								<option value="original" <?php selected( $o['output_format'], 'original' ); ?>>保持原格式</option>
+								<option value="original" <?php selected( $o['output_format'], 'original' ); ?>>原格式</option>
 							</select>
 						</label>
 						<label class="opb-field">
-							<span>外链模式</span>
+							<span class="opb-range-label">压缩质量 <strong id="opb-wiz-qval"><?php echo esc_html( (string) $o['quality'] ); ?>%</strong></span>
+							<input type="range" id="opb-wiz-quality" min="10" max="100" step="1" value="<?php echo esc_attr( (string) $o['quality'] ); ?>">
+						</label>
+						<label class="opb-field">
+							<span>最大宽度（px，0为不限）</span>
+							<input type="number" id="opb-wiz-maxw" min="0" max="8192" value="<?php echo esc_attr( (string) $o['max_width'] ); ?>">
+						</label>
+						<label class="opb-field">
+							<span>单文件大小上限（MB）</span>
+							<input type="number" id="opb-wiz-maxsize" min="1" max="100" value="<?php echo esc_attr( (string) $o['max_size_mb'] ); ?>">
+						</label>
+						<label class="opb-field opb-field--wide">
+							<span>外链格式</span>
 							<select id="opb-wiz-urlmode">
-								<option value="direct" <?php selected( $o['url_mode'], 'direct' ); ?>>OpenList直链（/d/路径）</option>
+								<option value="direct" <?php selected( $o['url_mode'], 'direct' ); ?>>OpenList直链（/d/，不带签名）</option>
 								<option value="raw_url" <?php selected( $o['url_mode'], 'raw_url' ); ?>>源站直链（raw_url）</option>
 								<option value="cdn" <?php selected( $o['url_mode'], 'cdn' ); ?>>自定义域名/CDN</option>
 							</select>
